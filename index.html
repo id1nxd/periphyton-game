@@ -1,0 +1,209 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="UTF-8">
+  <title>قهرمان پری‌فیتون: ماجراجویی هیولاها</title>
+  <style>
+    body { 
+      display: flex; 
+      flex-direction: column; 
+      align-items: center; 
+      font-family: Arial, sans-serif; 
+      background: linear-gradient(to bottom, #e0f7fa, #4fc3f7); 
+      margin: 0;
+    }
+    canvas { 
+      border: 3px solid #004d40; 
+      background: url('https://via.placeholder.com/600x400/00e676/ffffff?text=Aquatic+Background'); 
+      border-radius: 10px; 
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    h1 { 
+      color: #004d40; 
+      font-size: 36px; 
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.2); 
+    }
+    p { 
+      color: #00695c; 
+      font-size: 20px; 
+      margin: 10px; 
+    }
+    #score { 
+      font-size: 28px; 
+      font-weight: bold; 
+      color: #d81b60; 
+      background: rgba(255,255,255,0.8); 
+      padding: 10px; 
+      border-radius: 5px; 
+    }
+  </style>
+</head>
+<body>
+  <h1>پری‌فیتون: ماجراجویی هیولاها</h1>
+  <p>با پری‌فیتون هیولاهای آلاینده رو شکار کن و آب رو نجات بده!</p>
+  <p id="score">امتیاز: 0</p>
+  <canvas id="gameCanvas" width="600" height="400"></canvas>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreDisplay = document.getElementById('score');
+
+    // بارگذاری تصاویر
+    const periphytonImg = new Image();
+    periphytonImg.src = 'images/periphyton.png'; // یا لینک آنلاین تصویر
+    const pollutantImgs = {
+      'فلز سنگین': new Image(),
+      'میکروپلاستیک': new Image()
+    };
+    pollutantImgs['فلز سنگین'].src = 'images/heavy_metal.png'; // یا لینک آنلاین تصویر
+    pollutantImgs['میکروپلاستیک'].src = 'images/microplastic.png'; // یا لینک آنلاین تصویر
+
+    // پری‌فیتون (بازیکن)
+    const periphyton = {
+      x: canvas.width / 2,
+      y: canvas.height - 50,
+      width: 40,
+      height: 40,
+      speed: 6
+    };
+
+    // آلاینده‌ها
+    let pollutants = [];
+    let score = 0;
+    const pollutantTypes = [
+      { type: 'فلز سنگین', img: pollutantImgs['فلز سنگین'], points: 10 },
+      { type: 'میکروپلاستیک', img: pollutantImgs['میکروپلاستیک'], points: 15 }
+    ];
+
+    // کنترل حرکت پری‌فیتون
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' && periphyton.x > 0) {
+        periphyton.x -= periphyton.speed;
+      } else if (e.key === 'ArrowRight' && periphyton.x < canvas.width - periphyton.width) {
+        periphyton.x += periphyton.speed;
+      }
+    });
+
+    // تولید آلاینده‌ها
+    function spawnPollutant() {
+      const type = pollutantTypes[Math.floor(Math.random() * pollutantTypes.length)];
+      pollutants.push({
+        x: Math.random() * (canvas.width - 30),
+        y: 0,
+        width: 30,
+        height: 30,
+        speed: 2 + Math.random() * 3,
+        type: type.type,
+        img: type.img,
+        points: type.points
+      });
+    }
+
+    // بررسی برخورد
+    function checkCollision(pollutant) {
+      return (
+        pollutant.x < periphyton.x + periphyton.width &&
+        pollutant.x + pollutant.width > periphyton.x &&
+        pollutant.y < periphyton.y + periphyton.height &&
+        pollutant.y + pollutant.height > periphyton.y
+      );
+    }
+
+    // به‌روزرسانی بازی
+    function updateGame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // رسم پری‌فیتون
+      if (periphytonImg.complete) {
+        ctx.drawImage(periphytonImg, periphyton.x, periphyton.y, periphyton.width, periphyton.height);
+      }
+
+      // رسم و حرکت آلاینده‌ها
+      pollutants.forEach((pollutant, index) => {
+        pollutant.y += pollutant.speed;
+        if (pollutant.img.complete) {
+          ctx.drawImage(pollutant.img, pollutant.x, pollutant.y, pollutant.width, pollutant.height);
+        }
+        ctx.fillStyle = '#fff';
+        ctx.font = '14px Arial';
+        ctx.fillText(pollutant.type, pollutant.x - 10, pollutant.y - 10);
+
+        // بررسی برخورد
+        if (checkCollision(pollutant)) {
+          score += pollutant.points;
+          scoreDisplay.textContent = `امتیاز: ${score}`;
+          pollutants.splice(index, 1);
+        }
+
+        // حذف آلاینده‌های خارج از صفحه
+        if (pollutant.y > canvas.height) {
+          pollutants.splice(index, 1);
+        }
+      });
+
+      // پایان بازی اگر امتیاز به 100 برسه
+      if (score >= 100) {
+        ctx.fillStyle = '#004d40';
+        ctx.font = '30px Arial';
+        ctx.fillText('تبریک! آب پاک شد!', canvas.width / 2 - 100, canvas.height / 2);
+        return;
+      }
+
+      requestAnimationFrame(updateGame);
+    }
+
+    // تولید آلاینده‌ها هر ۰.۸ ثانیه
+    setInterval(spawnPollutant, 800);
+
+    // شروع بازی بعد از بارگذاری تصاویر
+    Promise.all([
+      new Promise((resolve) => { periphytonImg.onload = resolve; }),
+      new Promise((resolve) => { pollutantImgs['فلز سنگین'].onload = resolve; }),
+      new Promise((resolve) => { pollutantImgs['میکروپلاستیک'].onload = resolve; })
+    ]).then(() => {
+      updateGame();
+    }).catch((error) => {
+      console.error('خطا در بارگذاری تصاویر:', error);
+    });
+  </script>
+</body>
+</html>
